@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html>
+<head>
+
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dhanush Restaurant</title>
+
+<style>
+
+body{
+margin:0;
+font-family:Arial;
+background:#f6fff6;
+}
+
+/* HEADER */
+
+header{
+background:#1e8449;
+color:white;
+display:flex;
+justify-content:space-between;
+align-items:center;
+padding:12px;
+}
+
+.logo{
+font-size:20px;
+font-weight:bold;
+}
+
+nav button{
+background:#145a32;
+border:none;
+color:white;
+padding:8px 14px;
+border-radius:20px;
+margin-left:6px;
+cursor:pointer;
+}
+
+/* SEARCH */
+
+.search{
+width:90%;
+margin:15px auto;
+display:block;
+padding:10px;
+border-radius:20px;
+border:1px solid #ccc;
+}
+
+/* FOOD GRID */
+
+.grid{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+gap:15px;
+padding:15px;
+}
+
+.card{
+background:white;
+padding:10px;
+border-radius:10px;
+text-align:center;
+box-shadow:0 4px 12px rgba(0,0,0,0.1);
+}
+
+.card img{
+width:100%;
+height:120px;
+object-fit:cover;
+border-radius:8px;
+}
+
+.btn{
+background:#f1c40f;
+border:none;
+padding:6px 12px;
+border-radius:20px;
+cursor:pointer;
+margin-top:5px;
+}
+
+/* LOGIN */
+
+.center{
+display:flex;
+justify-content:center;
+align-items:center;
+height:70vh;
+}
+
+.box{
+background:white;
+padding:25px;
+border-radius:10px;
+width:260px;
+text-align:center;
+box-shadow:0 4px 10px rgba(0,0,0,.2);
+}
+
+.box input{
+width:90%;
+padding:8px;
+margin:5px;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<header>
+
+<div class="logo">🍴 Dhanush Restaurant</div>
+
+<nav>
+
+<button onclick="showPage('homePage')">Home</button>
+
+<button onclick="showPage('cartPage')">
+Cart (<span id="cartCount">0</span>)
+</button>
+
+<button onclick="showPage('loginPage')">Sign In</button>
+
+<span id="welcome"></span>
+
+</nav>
+
+</header>
+
+<input class="search" placeholder="Search food..." onkeyup="searchFood(this.value)">
+
+<!-- HOME -->
+
+<div id="homePage">
+
+<div class="grid" id="menu"></div>
+
+</div>
+
+<!-- CART -->
+
+<div id="cartPage" style="display:none">
+
+<h2 style="text-align:center">Your Cart</h2>
+
+<div id="cartItems" style="padding:20px"></div>
+
+<h3 style="text-align:center">
+Total ₹ <span id="cartTotal">0</span>
+</h3>
+
+<div style="text-align:center">
+
+<button class="btn" onclick="orderNow()">Order Now</button>
+
+</div>
+
+</div>
+
+<!-- LOGIN -->
+
+<div id="loginPage" style="display:none" class="center">
+
+<div class="box">
+
+<h2>Sign In</h2>
+
+<input id="emailInput" placeholder="Email">
+
+<input id="passInput" type="password" placeholder="Password">
+
+<button class="btn" onclick="loginUser()">Login</button>
+
+</div>
+
+</div>
+
+<!-- BILL -->
+
+<div id="billPage" style="display:none">
+
+<h2 style="text-align:center">Invoice</h2>
+
+<div id="billItems" style="padding:20px"></div>
+
+<p style="text-align:center">
+Food ₹ <span id="foodTotal"></span>
+</p>
+
+<p style="text-align:center">
+Tax ₹ <span id="tax"></span>
+</p>
+
+<p style="text-align:center">
+Delivery ₹ 40
+</p>
+
+<h3 style="text-align:center">
+Final ₹ <span id="finalTotal"></span>
+</h3>
+
+<div style="text-align:center">
+
+<button class="btn" onclick="downloadInvoice()">Download Invoice</button>
+
+</div>
+
+</div>
+
+<script type="module">
+
+/* FIREBASE */
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+
+const firebaseConfig = {
+apiKey:"AIzaSyDOhxYSkkWwr8x_0MSRg3WrLO5GkO_qkpE",
+authDomain:"dhanush-restaurant.firebaseapp.com",
+projectId:"dhanush-restaurant",
+storageBucket:"dhanush-restaurant.firebasestorage.app",
+messagingSenderId:"893341707515",
+appId:"1:893341707515:web:ddb82f4efc7b24fd31545e"
+};
+
+initializeApp(firebaseConfig);
+
+console.log("Firebase connected");
+
+/* FOOD DATA */
+
+const foodList=[
+{name:"Burger",price:120},
+{name:"Pizza",price:220},
+{name:"Biryani",price:180},
+{name:"Fried Rice",price:150},
+{name:"Noodles",price:140},
+{name:"Sandwich",price:100},
+{name:"Shawarma",price:160},
+{name:"Dosa",price:80},
+{name:"Idli",price:60},
+{name:"Pasta",price:170},
+{name:"Cake",price:120},
+{name:"Ice Cream",price:90},
+{name:"Chicken Roll",price:150},
+{name:"Veg Roll",price:120},
+{name:"Fries",price:110},
+{name:"Paneer Curry",price:200},
+{name:"Chapathi",price:70},
+{name:"Coffee",price:60},
+{name:"Tea",price:40},
+{name:"Milkshake",price:130}
+];
+
+/* CART */
+
+let cartData=JSON.parse(localStorage.getItem("cartData"))||[];
+
+/* LOAD MENU */
+
+function loadMenu(){
+
+let html="";
+
+foodList.forEach((food,index)=>{
+
+html+=`
+
+<div class="card">
+
+<img src="https://picsum.photos/200?random=${index}">
+
+<h3>${food.name}</h3>
+
+<p>₹${food.price}</p>
+
+<div>⭐ ${Math.floor(Math.random()*5)+1}</div>
+
+<button class="btn" onclick="addToCart(${index})">Add</button>
+
+</div>
+
+`;
+
+});
+
+document.getElementById("menu").innerHTML=html;
+
+}
+
+loadMenu();
+
+/* PAGE SWITCH */
+
+window.showPage=function(page){
+
+document.getElementById("homePage").style.display="none";
+document.getElementById("cartPage").style.display="none";
+document.getElementById("loginPage").style.display="none";
+document.getElementById("billPage").style.display="none";
+
+document.getElementById(page).style.display="block";
+
+};
+
+/* ADD CART */
+
+window.addToCart=function(index){
+
+cartData.push(foodList[index]);
+
+localStorage.setItem("cartData",JSON.stringify(cartData));
+
+renderCart();
+
+};
+
+/* RENDER CART */
+
+function renderCart(){
+
+let html="";
+let total=0;
+
+cartData.forEach(item=>{
+
+html+=item.name+" ₹"+item.price+"<br>";
+
+total+=item.price;
+
+});
+
+document.getElementById("cartItems").innerHTML=html;
+document.getElementById("cartTotal").innerText=total;
+document.getElementById("cartCount").innerText=cartData.length;
+
+}
+
+renderCart();
+
+/* LOGIN */
+
+window.loginUser=function(){
+
+let email=document.getElementById("emailInput").value;
+
+let name=email.split("@")[0];
+
+name=name.charAt(0).toUpperCase()+name.slice(1);
+
+document.getElementById("welcome").innerText="Hi "+name;
+
+showPage("homePage");
+
+};
+
+/* SEARCH */
+
+window.searchFood=function(q){
+
+q=q.toLowerCase();
+
+document.querySelectorAll(".card").forEach(card=>{
+
+card.style.display=
+card.innerText.toLowerCase().includes(q)?"block":"none";
+
+});
+
+};
+
+/* ORDER */
+
+window.orderNow=function(){
+
+let foodTotal=cartData.reduce((a,b)=>a+b.price,0);
+
+let taxValue=foodTotal*0.05;
+
+let final=foodTotal+taxValue+40;
+
+document.getElementById("foodTotal").innerText=foodTotal;
+document.getElementById("tax").innerText=taxValue.toFixed(2);
+document.getElementById("finalTotal").innerText=final.toFixed(2);
+
+document.getElementById("billItems").innerHTML=
+document.getElementById("cartItems").innerHTML;
+
+showPage("billPage");
+
+};
+
+/* INVOICE */
+
+window.downloadInvoice=function(){
+
+let text="Dhanush Restaurant Invoice\n\n"+
+document.getElementById("billItems").innerText;
+
+let blob=new Blob([text]);
+
+let a=document.createElement("a");
+
+a.href=URL.createObjectURL(blob);
+
+a.download="invoice.txt";
+
+a.click();
+
+};
+
+</script>
+
+</body>
+</html>
